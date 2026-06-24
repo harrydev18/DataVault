@@ -1,0 +1,85 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  password  String
+  apiKey    String    @unique @default(cuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  jobs      ScrapingJob[]
+}
+
+model ScrapingJob {
+  id                Int       @id @default(autoincrement())
+  userId            Int
+  url               String
+  category          String    @default("custom")
+  status            String    @default("pending")
+  progress          Int       @default(0)
+  filtersConfig     String    @default("{}") // JSON stored as text
+  timeRangeType     String    @default("days")
+  timeRangeValue    Int       @default(7)
+  scheduleType      String    @default("one-time")
+  proxyType         String    @default("none")
+  proxyCountry      String    @default("us")
+  totalRowsExtracted Int     @default(0)
+  lastRunAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data              ScrapedData[]
+  cleaningLogs      CleaningLog[]
+
+  @@index([userId])
+}
+
+model ScrapedData {
+  id                Int       @id @default(autoincrement())
+  jobId             Int
+  rawData           String    // JSON stored as text
+  sellerType        String?
+  isDuplicate       Boolean   @default(false)
+  qualityScore      Int       @default(100)
+  createdAt         DateTime  @default(now())
+
+  job               ScrapingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+model CleaningLog {
+  id                      Int       @id @default(autoincrement())
+  jobId                   Int
+  duplicatesRemoved       Int       @default(0)
+  incompleteRemoved       Int       @default(0)
+  totalRows               Int
+  appliedAt               DateTime  @default(now())
+  configuration           String    // JSON stored as text
+
+  job                     ScrapingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+model ApiLog {
+  id                Int       @id @default(autoincrement())
+  userId            Int?
+  endpoint          String
+  method            String
+  statusCode        Int
+  responseTimeMs    Int
+  createdAt         DateTime  @default(now())
+}
